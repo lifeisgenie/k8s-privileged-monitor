@@ -129,9 +129,6 @@ sudo ctr -n k8s.io images import /tmp/monitor.tar
 
 # 확인
 sudo ctr -n k8s.io images ls | grep k8s-privileged-monitor
-
-# (선택) 오래된 태그 삭제
-# sudo ctr -n k8s.io images rm docker.io/library/k8s-privileged-monitor:0.2
 ```
 
 ---
