@@ -3,8 +3,8 @@
 쿠버네티스 노드에 **privileged DaemonSet**를 배포해, **metrics-server / Prometheus / Grafana 없이** 노드·포드·네임스페이스·디플로이먼트 단위의 **CPU/메모리/디스크 I/O/네트워크** 자원을 수집·제공하는 경량 모니터링 에이전트입니다.
 
 - 수집 주기: **1초**
-- 보존: **최근 300초(약 5분)** 시계열 (in-memory ring buffer)
-- API: **REST** (`/api/...`), 시계열은 `?window=<초>` 지원  
+- 보존: **키별 최근 300개 샘플(1초 주기 기준 약 5분)** 시계열 (in-memory ring buffer)
+- API: **REST** (`/api/...`), 시계열은 `?window=<초>` 지원
 - cgroup **v1/v2 자동 감지** 및 각 버전에 맞는 파일에서 직접 수집
 - **호스트 네임스페이스 접근**: `hostPID`, `hostNetwork`, `/sys` read-only 마운트
 
@@ -112,8 +112,6 @@ go version
 docker version
 ```
 
-> 메모: 위 과정을 이미 수행했다면 **다시 실행할 필요 없음**. Docker 그룹 반영(`newgrp docker`)은 **현재 셸에만** 적용됩니다.
-
 ---
 
 ## 5. 빌드 & 이미지 준비
@@ -203,15 +201,13 @@ curl -s "http://localhost:18080/api/nodes/$(hostname)/pods" | jq .
 
 ### 8.2 Pods
 - `GET /api/pods` → **해당 노드**의 모든 포드 최신 스냅샷
-- `GET /api/pods/<ns>/<pod>` → 특정 포드 **최신/시계열(?window)**  
-- *(호환 라우트, 환경에 따라 활성)* `GET /api/pods/<pod>` → 이름만으로 단건 조회(동명 다수 시 충돌)
+- `GET /api/pods/<pod>` → 특정 포드 **최신/시계열(?window)**  
 
 예시:
 ```bash
 curl -s http://localhost:18080/api/pods | jq .
-curl -s "http://localhost:18080/api/pods/default/$(kubectl -n default get pod -o jsonpath='{.items[0].metadata.name}')" | jq .
-curl -s "http://localhost:18080/api/pods/default/$(kubectl -n default get pod -o jsonpath='{.items[0].metadata.name}')?window=10" | jq '.[0], .[-1]'
 curl -s "http://localhost:18080/api/pods/$(kubectl get pods -A -o jsonpath='{.items[0].metadata.name}')" | jq .
+curl -s "http://localhost:18080/api/pods/$(kubectl get pods -A -o jsonpath='{.items[0].metadata.name}')?window=10" | jq '.[0], .[-1]'
 ```
 
 ### 8.3 Namespaces
@@ -266,23 +262,7 @@ curl -s http://localhost:18080/api/namespaces/default/deployments/demo/pods | jq
 
 ---
 
-## 11. 트러블슈팅
-
-- 이미지 못 찾음
-  - `docker save` → `sudo ctr -n k8s.io images import` 다시 수행
-  - 현재 태그 확인: `sudo ctr -n k8s.io images ls | grep k8s-privileged-monitor`
-- 오래된 태그 제거  
-  - `sudo ctr -n k8s.io images rm docker.io/library/k8s-privileged-monitor:<태그>`
-- 에이전트 로그
-  - `kubectl -n kube-system logs ds/k8s-privileged-monitor -c agent`
-- cgroup 버전 확인
-  - v2 파일 존재 여부: `/sys/fs/cgroup/cgroup.controllers`
-- 값이 0
-  - 정적/호스트네트워크 파드는 0이 나올 수 있음(설계상)
-
----
-
-## 12. 정리(삭제)
+## 11. 정리(삭제)
 
 ```bash
 # 에이전트
