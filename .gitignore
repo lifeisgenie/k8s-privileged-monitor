@@ -1,0 +1,15 @@
+# build outputs
+bin/
+*.out
+*.log
+
+# docker/container artifacts
+*.tar
+
+# editors/OS
+.vscode/
+.idea/
+.DS_Store
+
+# go
+vendor/

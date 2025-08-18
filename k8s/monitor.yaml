@@ -1,0 +1,83 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: k8s-privileged-monitor
+  namespace: kube-system
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: k8s-privileged-monitor
+rules:
+- apiGroups: [""]
+  resources: ["pods","namespaces","nodes"]
+  verbs: ["get","list","watch"]
+- apiGroups: ["apps"]
+  resources: ["replicasets","deployments"]
+  verbs: ["get","list","watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: k8s-privileged-monitor
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: k8s-privileged-monitor
+subjects:
+- kind: ServiceAccount
+  name: k8s-privileged-monitor
+  namespace: kube-system
+---
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: k8s-privileged-monitor
+  namespace: kube-system
+spec:
+  selector:
+    matchLabels: { app: k8s-privileged-monitor }
+  template:
+    metadata:
+      labels: { app: k8s-privileged-monitor }
+    spec:
+      serviceAccountName: k8s-privileged-monitor
+      hostPID: true
+      hostNetwork: true
+      tolerations:
+      - effect: NoSchedule
+        key: node-role.kubernetes.io/control-plane
+        operator: Exists
+      containers:
+      - name: agent
+        image: k8s-privileged-monitor:0.1
+        imagePullPolicy: IfNotPresent
+        securityContext:
+          privileged: true
+        env:
+        - name: NODE_NAME
+          valueFrom:
+            fieldRef: { fieldPath: spec.nodeName }
+        ports:
+        - containerPort: 8080
+          name: http
+        volumeMounts:
+        - name: sysfs
+          mountPath: /sys
+          readOnly: true
+      volumes:
+      - name: sysfs
+        hostPath: { path: /sys }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: k8s-privileged-monitor
+  namespace: kube-system
+spec:
+  selector: { app: k8s-privileged-monitor }
+  clusterIP: None
+  ports:
+  - name: http
+    port: 8080
+    targetPort: http
