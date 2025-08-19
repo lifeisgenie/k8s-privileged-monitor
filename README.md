@@ -151,7 +151,7 @@ curl -i http://localhost:18080/healthz
 
 ---
 
-## 7. 샘플 워크로드(옵션)
+## 7. 샘플 워크로드
 
 ```bash
 # Nginx Deployment (replicas=2)
@@ -249,17 +249,7 @@ curl -s http://localhost:18080/api/namespaces/default/deployments/demo/pods | jq
 
 ---
 
-## 10. 보안/운영 고려사항
-
-- **privileged** + `hostPID` + `hostNetwork` 사용 → **운영 클러스터에 투입 시 주의**  
-  - 실험/내부 환경 권장, 필요 시 전용 노드/네임스페이스/네트워크 정책 적용
-- `/sys`는 **readOnly** 마운트
-- RBAC은 **read/list/watch** 권한만 사용
-- 리소스 사용을 제한하고 싶다면 DaemonSet 컨테이너에 **requests/limits**를 추가
-
----
-
-## 11. 정리(삭제)
+## 10. 정리(삭제)
 
 ```bash
 # 에이전트
